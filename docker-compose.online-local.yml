@@ -1,0 +1,46 @@
+services:
+  new-api-local:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod-prebuilt
+    image: my-newapi:online-local
+    container_name: my-newapi-online-local
+    restart: unless-stopped
+    command: --log-dir /app/logs
+    env_file:
+      - .env.online.local
+    depends_on:
+      - mysql-tunnel
+      - redis
+    ports:
+      - "3002:3000"
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    networks:
+      - my-newapi-local
+
+  redis:
+    image: redis:7-alpine
+    container_name: my-newapi-redis-local
+    restart: unless-stopped
+    networks:
+      - my-newapi-local
+
+  mysql-tunnel:
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql-tunnel
+    image: my-newapi:mysql-tunnel
+    container_name: my-newapi-mysql-tunnel
+    restart: unless-stopped
+    env_file:
+      - .env.ssh.local
+    expose:
+      - "3306"
+    networks:
+      - my-newapi-local
+
+networks:
+  my-newapi-local:
+    driver: bridge

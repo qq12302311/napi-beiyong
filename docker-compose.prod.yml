@@ -1,0 +1,94 @@
+services:
+  new-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod-prebuilt
+    image: new-api:prod-local
+    container_name: new-api
+    restart: unless-stopped
+    command: --log-dir /app/logs
+    env_file:
+      - .env.prod
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    networks:
+      - new-api
+
+  postgres:
+    image: postgres:15
+    container_name: new-api-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: newapi
+      POSTGRES_PASSWORD: ff5a292f712db6547f1edcf91cd1cf947f835b1e2fc27e72
+      POSTGRES_DB: newapi
+      TZ: Asia/Shanghai
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newapi -d newapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - new-api
+
+  mysql:
+    image: mysql:8.0
+    container_name: new-api-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: NewApiMysqlRoot_20260608!
+      MYSQL_DATABASE: newapi
+      MYSQL_USER: newapi
+      MYSQL_PASSWORD: NewApiMysqlPass_20260608!
+      TZ: Asia/Shanghai
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - new-api
+
+  redis:
+    image: redis:7-alpine
+    container_name: new-api-redis
+    restart: unless-stopped
+    networks:
+      - new-api
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: new-api-caddy
+    restart: unless-stopped
+    depends_on:
+      - new-api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - new-api
+
+volumes:
+  postgres_data:
+  mysql_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  new-api:
+    driver: bridge

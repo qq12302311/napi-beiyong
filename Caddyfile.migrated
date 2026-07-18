@@ -1,0 +1,9 @@
+yfy-new.zhouyang168.top, yfy.zhouyang168.top, nty-hk.zhouyang168.top {
+  encode gzip zstd
+  reverse_proxy new-api:3000
+}
+
+linshi.zhouyang168.top {
+  encode gzip zstd
+  reverse_proxy new-api-beiyong:3000
+}

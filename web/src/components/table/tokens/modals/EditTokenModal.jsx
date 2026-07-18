@@ -1,0 +1,791 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useEffect, useState, useContext, useRef } from 'react';
+import {
+  API,
+  showError,
+  showSuccess,
+  timestamp2string,
+  renderGroupOption,
+  renderQuota,
+  renderQuotaWithPrompt,
+  getModelCategories,
+  getCurrencyConfig,
+  selectFilter,
+} from '../../../../helpers';
+import {
+  quotaToDisplayAmount,
+  displayAmountToQuota,
+} from '../../../../helpers/quota';
+import { useIsMobile } from '../../../../hooks/common/useIsMobile';
+import {
+  Button,
+  SideSheet,
+  Space,
+  Spin,
+  Typography,
+  Card,
+  Tag,
+  Avatar,
+  Form,
+  Modal,
+  Col,
+  Row,
+  InputNumber,
+} from '@douyinfe/semi-ui';
+import {
+  IconCreditCard,
+  IconLink,
+  IconSave,
+  IconClose,
+  IconKey,
+  IconPlus,
+} from '@douyinfe/semi-icons';
+import { useTranslation } from 'react-i18next';
+import { StatusContext } from '../../../../context/Status';
+
+const { Text, Title } = Typography;
+
+const EditTokenModal = (props) => {
+  const { t } = useTranslation();
+  const [statusState, statusDispatch] = useContext(StatusContext);
+  const [loading, setLoading] = useState(false);
+  const [addQuotaModalOpen, setAddQuotaModalOpen] = useState(false);
+  const [addQuotaLocal, setAddQuotaLocal] = useState('');
+  const [addAmountLocal, setAddAmountLocal] = useState('');
+  const isMobile = useIsMobile();
+  const formApiRef = useRef(null);
+  const [models, setModels] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [groupStatusMap, setGroupStatusMap] = useState({});
+  const isEdit = props.editingToken.id !== undefined;
+
+  const getInitValues = () => ({
+    name: '',
+    remain_quota: 0,
+    expired_time: -1,
+    unlimited_quota: true,
+    model_limits_enabled: false,
+    model_limits: [],
+    allow_ips: '',
+    group: '',
+    cross_group_retry: false,
+    backup_groups: [],
+    tokenCount: 1,
+  });
+
+  const handleCancel = () => {
+    props.handleClose();
+  };
+
+  const setExpiredTime = (month, day, hour, minute) => {
+    let now = new Date();
+    let timestamp = now.getTime() / 1000;
+    let seconds = month * 30 * 24 * 60 * 60;
+    seconds += day * 24 * 60 * 60;
+    seconds += hour * 60 * 60;
+    seconds += minute * 60;
+    if (!formApiRef.current) return;
+    if (seconds !== 0) {
+      timestamp += seconds;
+      formApiRef.current.setValue('expired_time', timestamp2string(timestamp));
+    } else {
+      formApiRef.current.setValue('expired_time', -1);
+    }
+  };
+
+  const loadModels = async () => {
+    let res = await API.get(`/api/user/models`);
+    const { success, message, data } = res.data;
+    if (success) {
+      const categories = getModelCategories(t);
+      let localModelOptions = data.map((model) => {
+        let icon = null;
+        for (const [key, category] of Object.entries(categories)) {
+          if (key !== 'all' && category.filter({ model_name: model })) {
+            icon = category.icon;
+            break;
+          }
+        }
+        return {
+          label: (
+            <span className='flex items-center gap-1'>
+              {icon}
+              {model}
+            </span>
+          ),
+          value: model,
+        };
+      });
+      setModels(localModelOptions);
+    } else {
+      showError(t(message));
+    }
+  };
+
+  const loadGroups = async () => {
+    let res = await API.get(`/api/user/self/groups`);
+    const { success, message, data } = res.data;
+    if (success) {
+      let localGroupOptions = Object.entries(data).map(([group, info]) => ({
+        label: info.desc,
+        value: group,
+        ratio: info.ratio,
+        ...(groupStatusMap[group] || {}),
+      }));
+      if (statusState?.status?.default_use_auto_group) {
+        if (localGroupOptions.some((group) => group.value === 'auto')) {
+          localGroupOptions.sort((a, b) => (a.value === 'auto' ? -1 : 1));
+        }
+      }
+      setGroups(localGroupOptions);
+      // if (statusState?.status?.default_use_auto_group && formApiRef.current) {
+      //   formApiRef.current.setValue('group', 'auto');
+      // }
+    } else {
+      showError(t(message));
+    }
+  };
+
+  const loadGroupStatus = async () => {
+    try {
+      const res = await API.get(`/api/group-status?days=7&_=${Date.now()}`);
+      const { success, data } = res.data;
+      if (!success || !Array.isArray(data)) {
+        setGroupStatusMap({});
+        return;
+      }
+      const nextStatusMap = {};
+      data.forEach((group) => {
+        if (!group?.group) return;
+        nextStatusMap[group.group] = {
+          monitor_status: group.status,
+          response_time_ms: group.response_time_ms,
+          ping_ms: group.ping_ms,
+          uptime: group.uptime,
+        };
+      });
+      setGroupStatusMap(nextStatusMap);
+    } catch (error) {
+      setGroupStatusMap({});
+    }
+  };
+
+  const loadToken = async () => {
+    setLoading(true);
+    let res = await API.get(`/api/token/${props.editingToken.id}`);
+    const { success, message, data } = res.data;
+    if (success) {
+      if (data.expired_time !== -1) {
+        data.expired_time = timestamp2string(data.expired_time);
+      }
+      if (data.model_limits !== '') {
+        data.model_limits = data.model_limits.split(',');
+      } else {
+        data.model_limits = [];
+      }
+      data.backup_groups = Array.isArray(data.backup_groups)
+        ? data.backup_groups
+        : [];
+      if (formApiRef.current) {
+        formApiRef.current.setValues({ ...getInitValues(), ...data });
+      }
+    } else {
+      showError(message);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (formApiRef.current) {
+      if (!isEdit) {
+        formApiRef.current.setValues(getInitValues());
+      }
+    }
+    loadModels();
+    loadGroups();
+    loadGroupStatus();
+  }, [props.editingToken.id]);
+
+  useEffect(() => {
+    setGroups((currentGroups) =>
+      currentGroups.map((group) => ({
+        ...group,
+        ...(groupStatusMap[group.value] || {}),
+      })),
+    );
+  }, [groupStatusMap]);
+
+  useEffect(() => {
+    if (props.visiable) {
+      if (isEdit) {
+        loadToken();
+      } else {
+        formApiRef.current?.setValues(getInitValues());
+      }
+    } else {
+      formApiRef.current?.reset();
+    }
+  }, [props.visiable, props.editingToken.id]);
+
+  const generateRandomSuffix = () => {
+    const characters =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < 6; i++) {
+      result += characters.charAt(
+        Math.floor(Math.random() * characters.length),
+      );
+    }
+    return result;
+  };
+
+  const addLocalQuota = () => {
+    const current = parseInt(formApiRef.current?.getValue('remain_quota') || 0);
+    const delta = parseInt(addQuotaLocal) || 0;
+    formApiRef.current?.setValue('remain_quota', current + delta);
+  };
+
+  const submit = async (values) => {
+    setLoading(true);
+    if (isEdit) {
+      let { tokenCount: _tc, ...localInputs } = values;
+      localInputs.remain_quota = parseInt(localInputs.remain_quota);
+      if (localInputs.expired_time !== -1) {
+        let time = Date.parse(localInputs.expired_time);
+        if (isNaN(time)) {
+          showError(t('过期时间格式错误！'));
+          setLoading(false);
+          return;
+        }
+        localInputs.expired_time = Math.ceil(time / 1000);
+      }
+      localInputs.model_limits = localInputs.model_limits.join(',');
+      localInputs.model_limits_enabled = localInputs.model_limits.length > 0;
+      let res = await API.put(`/api/token/`, {
+        ...localInputs,
+        id: parseInt(props.editingToken.id),
+      });
+      const { success, message } = res.data;
+      if (success) {
+        showSuccess(t('令牌更新成功！'));
+        props.refresh();
+        props.handleClose();
+      } else {
+        showError(t(message));
+      }
+    } else {
+      const count = parseInt(values.tokenCount, 10) || 1;
+      let successCount = 0;
+      for (let i = 0; i < count; i++) {
+        let { tokenCount: _tc, ...localInputs } = values;
+        const baseName =
+          values.name.trim() === '' ? 'default' : values.name.trim();
+        if (i !== 0 || values.name.trim() === '') {
+          localInputs.name = `${baseName}-${generateRandomSuffix()}`;
+        } else {
+          localInputs.name = baseName;
+        }
+        localInputs.remain_quota = parseInt(localInputs.remain_quota);
+
+        if (localInputs.expired_time !== -1) {
+          let time = Date.parse(localInputs.expired_time);
+          if (isNaN(time)) {
+            showError(t('过期时间格式错误！'));
+            setLoading(false);
+            break;
+          }
+          localInputs.expired_time = Math.ceil(time / 1000);
+        }
+        localInputs.model_limits = localInputs.model_limits.join(',');
+        localInputs.model_limits_enabled = localInputs.model_limits.length > 0;
+        let res = await API.post(`/api/token/`, localInputs);
+        const { success, message } = res.data;
+        if (success) {
+          successCount++;
+        } else {
+          showError(t(message));
+          break;
+        }
+      }
+      if (successCount > 0) {
+        showSuccess(t('令牌创建成功，请在列表页面点击复制获取令牌！'));
+        props.refresh();
+        props.handleClose();
+      }
+    }
+    setLoading(false);
+    formApiRef.current?.setValues(getInitValues());
+  };
+
+  return (
+    <>
+    <SideSheet
+      placement={isEdit ? 'right' : 'left'}
+      title={
+        <Space>
+          {isEdit ? (
+            <Tag color='blue' shape='circle'>
+              {t('更新')}
+            </Tag>
+          ) : (
+            <Tag color='green' shape='circle'>
+              {t('新建')}
+            </Tag>
+          )}
+          <Title heading={4} className='m-0'>
+            {isEdit ? t('更新令牌信息') : t('创建新的令牌')}
+          </Title>
+        </Space>
+      }
+      bodyStyle={{ padding: '0' }}
+      visible={props.visiable}
+      width={isMobile ? '100%' : 600}
+      footer={
+        <div className='flex justify-end bg-white'>
+          <Space>
+            <Button
+              theme='solid'
+              className='!rounded-lg'
+              onClick={() => formApiRef.current?.submitForm()}
+              icon={<IconSave />}
+              loading={loading}
+            >
+              {t('提交')}
+            </Button>
+            <Button
+              theme='light'
+              className='!rounded-lg'
+              type='primary'
+              onClick={handleCancel}
+              icon={<IconClose />}
+            >
+              {t('取消')}
+            </Button>
+          </Space>
+        </div>
+      }
+      closeIcon={null}
+      onCancel={() => handleCancel()}
+    >
+      <Spin spinning={loading}>
+        <Form
+          key={isEdit ? 'edit' : 'new'}
+          initValues={getInitValues()}
+          getFormApi={(api) => (formApiRef.current = api)}
+          onSubmit={submit}
+        >
+          {({ values }) => (
+            <div className='p-2'>
+              {/* 基本信息 */}
+              <Card className='!rounded-2xl shadow-sm border-0'>
+                <div className='flex items-center mb-2'>
+                  <Avatar size='small' color='blue' className='mr-2 shadow-md'>
+                    <IconKey size={16} />
+                  </Avatar>
+                  <div>
+                    <Text className='text-lg font-medium'>{t('基本信息')}</Text>
+                    <div className='text-xs text-gray-600'>
+                      {t('设置令牌的基本信息')}
+                    </div>
+                  </div>
+                </div>
+	              <Row gutter={12}>
+                  <Col span={24}>
+                    <Form.Input
+                      field='name'
+                      label={t('名称')}
+                      placeholder={t('请输入名称')}
+                      rules={[{ required: true, message: t('请输入名称') }]}
+                      showClear
+                    />
+                  </Col>
+	                  <Col span={24}>
+	                    {groups.length > 0 ? (
+	                      <Form.Select
+	                        field='group'
+                        label={t('令牌分组')}
+                        placeholder={t('令牌分组，默认为用户的分组')}
+                        optionList={groups}
+	                        renderOptionItem={renderGroupOption}
+	                        showClear
+	                        style={{ width: '100%' }}
+	                        onChange={(value) => {
+	                          const currentBackupGroups =
+	                            formApiRef.current?.getValue('backup_groups') || [];
+	                          formApiRef.current?.setValue(
+	                            'backup_groups',
+	                            currentBackupGroups.filter(
+	                              (group) => group && group !== value,
+	                            ),
+	                          );
+	                        }}
+	                      />
+                    ) : (
+                      <Form.Select
+                        placeholder={t('管理员未设置用户可选分组')}
+                        disabled
+                        label={t('令牌分组')}
+                        style={{ width: '100%' }}
+                      />
+                    )}
+                  </Col>
+                  <Col
+                    span={24}
+                  >
+	                    <Form.Switch
+	                      field='cross_group_retry'
+	                      label={t('跨分组重试')}
+	                      size='default'
+	                      extraText={t(
+	                        '开启后，当前分组失败时会依次尝试你为这个令牌配置的备用分组',
+	                      )}
+	                    />
+	                  </Col>
+	                  <Col span={24}>
+	                    <Form.Select
+	                      field='backup_groups'
+	                      label={t('备用分组')}
+	                      placeholder={t('请选择故障后的备用分组，按选择顺序依次切换')}
+	                      optionList={groups.filter(
+	                        (group) =>
+	                          group.value !== 'auto' &&
+	                          group.value !== values.group,
+	                      )}
+	                      renderOptionItem={renderGroupOption}
+	                      multiple
+	                      disabled={!values.cross_group_retry}
+	                      extraText={t(
+	                        '仅在开启跨分组重试后生效；不填写则继续沿用系统默认兜底顺序',
+	                      )}
+	                      style={{ width: '100%' }}
+	                    />
+	                  </Col>
+	                  <Col xs={24} sm={24} md={24} lg={10} xl={10}>
+                    <Form.DatePicker
+                      field='expired_time'
+                      label={t('过期时间')}
+                      type='dateTime'
+                      placeholder={t('请选择过期时间')}
+                      rules={[
+                        { required: true, message: t('请选择过期时间') },
+                        {
+                          validator: (rule, value) => {
+                            // 允许 -1 表示永不过期，也允许空值在必填校验时被拦截
+                            if (value === -1 || !value)
+                              return Promise.resolve();
+                            const time = Date.parse(value);
+                            if (isNaN(time)) {
+                              return Promise.reject(t('过期时间格式错误！'));
+                            }
+                            if (time <= Date.now()) {
+                              return Promise.reject(
+                                t('过期时间不能早于当前时间！'),
+                              );
+                            }
+                            return Promise.resolve();
+                          },
+                        },
+                      ]}
+                      showClear
+                      style={{ width: '100%' }}
+                    />
+                  </Col>
+                  <Col xs={24} sm={24} md={24} lg={14} xl={14}>
+                    <Form.Slot label={t('过期时间快捷设置')}>
+                      <Space wrap>
+                        <Button
+                          theme='light'
+                          type='primary'
+                          onClick={() => setExpiredTime(0, 0, 0, 0)}
+                        >
+                          {t('永不过期')}
+                        </Button>
+                        <Button
+                          theme='light'
+                          type='tertiary'
+                          onClick={() => setExpiredTime(1, 0, 0, 0)}
+                        >
+                          {t('一个月')}
+                        </Button>
+                        <Button
+                          theme='light'
+                          type='tertiary'
+                          onClick={() => setExpiredTime(0, 1, 0, 0)}
+                        >
+                          {t('一天')}
+                        </Button>
+                        <Button
+                          theme='light'
+                          type='tertiary'
+                          onClick={() => setExpiredTime(0, 0, 1, 0)}
+                        >
+                          {t('一小时')}
+                        </Button>
+                      </Space>
+                    </Form.Slot>
+                  </Col>
+                  {!isEdit && (
+                    <Col span={24}>
+                      <Form.InputNumber
+                        field='tokenCount'
+                        label={t('新建数量')}
+                        min={1}
+                        extraText={t('批量创建时会在名称后自动添加随机后缀')}
+                        rules={[
+                          { required: true, message: t('请输入新建数量') },
+                        ]}
+                        style={{ width: '100%' }}
+                      />
+                    </Col>
+                  )}
+                </Row>
+              </Card>
+
+              {/* 额度设置 */}
+              <Card className='!rounded-2xl shadow-sm border-0'>
+                <div className='flex items-center mb-2'>
+                  <Avatar size='small' color='green' className='mr-2 shadow-md'>
+                    <IconCreditCard size={16} />
+                  </Avatar>
+                  <div>
+                    <Text className='text-lg font-medium'>{t('额度设置')}</Text>
+                    <div className='text-xs text-gray-600'>
+                      {t('设置令牌可用额度和数量')}
+                    </div>
+                  </div>
+                </div>
+                <Row gutter={12}>
+                  {getCurrencyConfig().type !== 'TOKENS' && (
+                    <Col span={24}>
+                      <Form.Slot label={t('金额（仅用于换算）')}>
+                        <InputNumber
+                          prefix={getCurrencyConfig().symbol}
+                          placeholder={t('输入美金额度后自动换算')}
+                          disabled={values.unlimited_quota}
+                          style={{ width: '100%' }}
+                          value={
+                            values.remain_quota || values.remain_quota === 0
+                              ? quotaToDisplayAmount(values.remain_quota)
+                              : undefined
+                          }
+                          onChange={(val) => {
+                            formApiRef.current?.setValue(
+                              'remain_quota',
+                              val || val === 0 ? displayAmountToQuota(val) : 0,
+                            );
+                          }}
+                        />
+                      </Form.Slot>
+                    </Col>
+                  )}
+                  <Col span={24}>
+                    <Form.AutoComplete
+                      field='remain_quota'
+                      label={t('额度')}
+                      placeholder={t('请输入额度')}
+                      type='number'
+                      disabled={values.unlimited_quota}
+                      extraText={renderQuotaWithPrompt(values.remain_quota)}
+                      rules={
+                        values.unlimited_quota
+                          ? []
+                          : [{ required: true, message: t('请输入额度') }]
+                      }
+                      data={[
+                        { value: 500000, label: '1$' },
+                        { value: 5000000, label: '10$' },
+                        { value: 25000000, label: '50$' },
+                        { value: 50000000, label: '100$' },
+                        { value: 250000000, label: '500$' },
+                        { value: 500000000, label: '1000$' },
+                      ]}
+                    />
+                  </Col>
+                  <Col span={24}>
+                    <Form.Slot label={t('添加额度')}>
+                      <Button
+                        theme='light'
+                        type='primary'
+                        icon={<IconPlus />}
+                        disabled={values.unlimited_quota}
+                        onClick={() => setAddQuotaModalOpen(true)}
+                      >
+                        {t('打开添加额度')}
+                      </Button>
+                    </Form.Slot>
+                  </Col>
+                  <Col span={24}>
+                    <Form.Switch
+                      field='unlimited_quota'
+                      label={t('无限额度')}
+                      size='default'
+                      extraText={t(
+                        '令牌的额度仅用于限制令牌本身的最大额度使用量，实际的使用受到账户的剩余额度限制',
+                      )}
+                    />
+                  </Col>
+                </Row>
+              </Card>
+
+              {/* 访问限制 */}
+              <Card className='!rounded-2xl shadow-sm border-0'>
+                <div className='flex items-center mb-2'>
+                  <Avatar
+                    size='small'
+                    color='purple'
+                    className='mr-2 shadow-md'
+                  >
+                    <IconLink size={16} />
+                  </Avatar>
+                  <div>
+                    <Text className='text-lg font-medium'>{t('访问限制')}</Text>
+                    <div className='text-xs text-gray-600'>
+                      {t('设置令牌的访问限制')}
+                    </div>
+                  </div>
+                </div>
+                <Row gutter={12}>
+                  <Col span={24}>
+                    <Form.Select
+                      field='model_limits'
+                      label={t('模型限制列表')}
+                      placeholder={t(
+                        '请选择该令牌支持的模型，留空支持所有模型',
+                      )}
+                      multiple
+                      optionList={models}
+                      extraText={t('非必要，不建议启用模型限制')}
+                      filter={selectFilter}
+                      autoClearSearchValue={false}
+                      searchPosition='dropdown'
+                      showClear
+                      style={{ width: '100%' }}
+                    />
+                  </Col>
+                  <Col span={24}>
+                    <Form.TextArea
+                      field='allow_ips'
+                      label={t('IP白名单（支持CIDR表达式）')}
+                      placeholder={t('允许的IP，一行一个，不填写则不限制')}
+                      autosize
+                      rows={1}
+                      extraText={t(
+                        '请勿过度信任此功能，IP可能被伪造，请配合nginx和cdn等网关使用',
+                      )}
+                      showClear
+                      style={{ width: '100%' }}
+                    />
+                  </Col>
+                </Row>
+              </Card>
+            </div>
+          )}
+        </Form>
+      </Spin>
+    </SideSheet>
+      <Modal
+        visible={addQuotaModalOpen}
+        onOk={() => {
+          addLocalQuota();
+          setAddQuotaModalOpen(false);
+          setAddQuotaLocal('');
+          setAddAmountLocal('');
+        }}
+        onCancel={() => {
+          setAddQuotaModalOpen(false);
+        }}
+        closable={null}
+        title={
+          <div className='flex items-center'>
+            <IconPlus className='mr-2' />
+            {t('添加额度')}
+          </div>
+        }
+      >
+        <div className='mb-4'>
+          {(() => {
+            const current = parseInt(
+              formApiRef.current?.getValue('remain_quota') || 0,
+            );
+            return (
+              <Text type='secondary' className='block mb-2'>
+                {`${t('新额度：')}${renderQuota(current)} + ${renderQuota(addQuotaLocal)} = ${renderQuota(current + parseInt(addQuotaLocal || 0))}`}
+              </Text>
+            );
+          })()}
+        </div>
+        {getCurrencyConfig().type !== 'TOKENS' && (
+          <div className='mb-3'>
+            <div className='mb-1'>
+              <Text size='small'>{t('金额')}</Text>
+              <Text size='small' type='tertiary'>
+                {' '}
+                ({t('仅用于换算，实际保存的是额度')})
+              </Text>
+            </div>
+            <InputNumber
+              prefix={getCurrencyConfig().symbol}
+              placeholder={t('输入金额')}
+              value={addAmountLocal}
+              precision={2}
+              onChange={(val) => {
+                setAddAmountLocal(val);
+                setAddQuotaLocal(
+                  val != null && val !== ''
+                    ? displayAmountToQuota(Math.abs(val)) * Math.sign(val)
+                    : '',
+                );
+              }}
+              style={{ width: '100%' }}
+              showClear
+            />
+          </div>
+        )}
+        <div>
+          <div className='mb-1'>
+            <Text size='small'>{t('额度')}</Text>
+          </div>
+          <InputNumber
+            placeholder={t('输入额度')}
+            value={addQuotaLocal}
+            onChange={(val) => {
+              setAddQuotaLocal(val);
+              setAddAmountLocal(
+                val != null && val !== ''
+                  ? Number(
+                      (
+                        quotaToDisplayAmount(Math.abs(val)) * Math.sign(val)
+                      ).toFixed(2),
+                    )
+                  : '',
+              );
+            }}
+            style={{ width: '100%' }}
+            showClear
+            step={500000}
+          />
+        </div>
+      </Modal>
+    </>
+  );
+};
+
+export default EditTokenModal;

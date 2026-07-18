@@ -1,0 +1,247 @@
+[
+    {
+        "Id": "922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f",
+        "Created": "2026-07-18T00:34:58.548400464Z",
+        "Path": "/new-api",
+        "Args": [
+            "--log-dir",
+            "/app/logs"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 155344,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-07-18T00:34:59.110326531Z",
+            "FinishedAt": "0001-01-01T00:00:00Z"
+        },
+        "Image": "sha256:9afe69e31ce958384195320b6cdb1b0d66a3a0abccbe4be268cb6082eac89b8a",
+        "ResolvConfPath": "/var/lib/docker/containers/922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f/hostname",
+        "HostsPath": "/var/lib/docker/containers/922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f/hosts",
+        "LogPath": "/var/lib/docker/containers/922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f/922962fb326d0694ee6020bccf4a745119ed5237dd22f9907dd1729124ca701f-json.log",
+        "Name": "/new-api-beiyong",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/new-api/data:/data",
+                "/opt/new-api/logs-beiyong:/app/logs"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "new-api_new-api",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": [],
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "KernelMemory": 0,
+            "KernelMemoryTCP": 0,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/fd8fabcfaeba9a8a30d76d4b6a046dc2b1fd1b2f69776c681204db2c32a81955-init/diff:/var/lib/docker/overlay2/9deff25113cc0956532ed5e70ae89532e8788d6879c19c287788483e679db2ea/diff:/var/lib/docker/overlay2/ae00a40278db855e7b036c0999f55865c455eae8ccc40e48ba23fa6cacf03a83/diff:/var/lib/docker/overlay2/a2e15e455f944e9ea796ff1442e619fa633950907ff7dc7d65f873e2d58f5ed5/diff:/var/lib/docker/overlay2/43e3e319913eff95f59af4ea0d1935c978504d27934be70da2f4fa9b9aae9e30/diff",
+                "MergedDir": "/var/lib/docker/overlay2/fd8fabcfaeba9a8a30d76d4b6a046dc2b1fd1b2f69776c681204db2c32a81955/merged",
+                "UpperDir": "/var/lib/docker/overlay2/fd8fabcfaeba9a8a30d76d4b6a046dc2b1fd1b2f69776c681204db2c32a81955/diff",
+                "WorkDir": "/var/lib/docker/overlay2/fd8fabcfaeba9a8a30d76d4b6a046dc2b1fd1b2f69776c681204db2c32a81955/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/new-api/data",
+                "Destination": "/data",
+                "Mode": "",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/new-api/logs-beiyong",
+                "Destination": "/app/logs",
+                "Mode": "",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "922962fb326d",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "ExposedPorts": {
+                "3000/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "TZ=Asia/Shanghai",
+                "PORT=3000",
+                "SESSION_SECRET=ekup/K8BvOLLh5mvmVMdIX/I8HE3+PHebuq+sGTFi745o2P/XvQ73IB53pp6V3DB",
+                "SQL_DSN=newapi_app:efAhiiWymlEq2G2llhzKfylwYkNI8vqa@tcp(new-api-mysql-tencent:3306)/newapi?charset=utf8mb4&parseTime=true&loc=Local",
+                "POSTGRES_PASSWORD=ff5a292f712db6547f1edcf91cd1cf947f835b1e2fc27e72",
+                "MYSQL_ROOT_PASSWORD=NewApiMysqlRoot_20260608!",
+                "MYSQL_PASSWORD=NewApiMysqlPass_20260608!",
+                "REDIS_CONN_STRING=redis://redis:6379",
+                "ERROR_LOG_ENABLED=true",
+                "BATCH_UPDATE_ENABLED=true",
+                "LOGIN_RATE_LIMIT_ENABLE=true",
+                "LOGIN_RATE_LIMIT=10",
+                "LOGIN_RATE_LIMIT_DURATION=600",
+                "CRITICAL_RATE_LIMIT_ENABLE=true",
+                "CRITICAL_RATE_LIMIT=20",
+                "CRITICAL_RATE_LIMIT_DURATION=1200",
+                "STREAMING_TIMEOUT=60",
+                "RELAY_TIMEOUT=300",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "Cmd": [
+                "--log-dir",
+                "/app/logs"
+            ],
+            "Image": "new-api:beiyong-dynamic-pricing-20260718",
+            "Volumes": null,
+            "WorkingDir": "/data",
+            "Entrypoint": [
+                "/new-api"
+            ],
+            "OnBuild": null,
+            "Labels": {}
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "e1a37ae1bad27bea542a984822432a2c6c48f5af291d7e1074c715f5b390f54a",
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "Ports": {
+                "3000/tcp": null
+            },
+            "SandboxKey": "/var/run/docker/netns/e1a37ae1bad2",
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "new-api_new-api": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "922962fb326d"
+                    ],
+                    "NetworkID": "4f295517238a23373bfeb495b3b57fc6192531bed6e5053241dbb3b2ee113871",
+                    "EndpointID": "bb6f2918988f6299bf91c2bce0c9e638c2520ea7339e30874902833f0fc358f0",
+                    "Gateway": "172.18.0.1",
+                    "IPAddress": "172.18.0.5",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "MacAddress": "02:42:ac:12:00:05",
+                    "DriverOpts": null
+                }
+            }
+        }
+    }
+]

@@ -1,0 +1,30 @@
+
+nty-hk.zhouyang168.top, yfy.zhouyang168.top {
+  @api path /v1/*
+  handle @api {
+    reverse_proxy 10.66.0.2:3000 {
+      flush_interval -1
+      transport http {
+        keepalive 60s
+      }
+    }
+  }
+
+  handle {
+    encode gzip zstd
+    reverse_proxy new-api-beiyong:3000
+  }
+}
+
+query.zhouyang168.top {
+  encode gzip zstd
+  reverse_proxy newapi-query-site:3000
+}
+
+group-status.zhouyang168.top {
+  tls {
+    alpn http/1.1
+  }
+  encode gzip zstd
+  reverse_proxy group-status-caddy:8080
+}

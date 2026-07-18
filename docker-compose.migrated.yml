@@ -1,0 +1,89 @@
+version: "2.4"
+
+services:
+  new-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod-prebuilt
+    image: new-api:prod-local
+    container_name: new-api
+    restart: unless-stopped
+    command: --log-dir /app/logs
+    env_file:
+      - .env.prod
+    depends_on:
+      mysql-tunnel:
+        condition: service_started
+      redis:
+        condition: service_started
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    networks:
+      - new-api
+
+  mysql_tencent:
+    image: mysql:8.4
+    container_name: new-api-mysql-tencent
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: NewApiMysqlRoot_20260608!
+      MYSQL_DATABASE: newapi
+      MYSQL_USER: newapi_app
+      MYSQL_PASSWORD: efAhiiWymlEq2G2llhzKfylwYkNI8vqa
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_tencent_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    networks:
+      - new-api
+
+  mysql-tunnel:
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql-tunnel
+    image: my-newapi:mysql-tunnel
+    container_name: my-newapi-mysql-tunnel
+    restart: unless-stopped
+    env_file:
+      - .env.ssh.local
+    expose:
+      - "3306"
+    networks:
+      - new-api
+
+  redis:
+    image: redis:7-alpine
+    container_name: new-api-redis
+    restart: unless-stopped
+    networks:
+      - new-api
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: new-api-caddy
+    restart: unless-stopped
+    depends_on:
+      - new-api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.migrated:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - new-api
+
+volumes:
+  mysql_tencent_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  new-api:
+    driver: bridge
